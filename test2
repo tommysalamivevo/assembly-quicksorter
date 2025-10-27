@@ -1,0 +1,174 @@
+.data
+
+lenY1: .word 14
+Y1: .word 13, 101, 79, 23, 154, 4, 11, 38, 88, 45, 17, 94, 62, 1
+MySpace: .asciz " " 	#need this for formatting, spaces inbetween elements
+newL: .asciz "\n"	#use this at the end of the main function
+
+.text
+.global main
+
+###################################################################################################################################
+#
+# main - this is the main program 
+#
+###################################################################################################################################
+main:
+	la a0, Y1  		#Load the array in a0
+	lw a1, lenY1		#loading LenY1 into a1
+	jal ra, quickSort	#jump to quicksort to start running sorting algorithm
+	la t0, Y1		#loading Y1 into a temp register
+	la t2, MySpace 		#when runnign without this carrots go in between each element
+	lw t1, lenY1		#loading lenY1 into a temp variable
+	la t4, newL		#loads the newline into the temp address t4
+	mv t3, x0		#setting t3 = 0
+	
+L1: 				#start of loop to print out sorted array
+	ble t1, t3, exit	# i = 0, i < lenY1
+	lw a0, 0(t0)		# prints out the Y array
+	li a7, 1		#prints
+	ecall			#print statement
+	lw a0, 0(t2)		#loads the space so that it can be printed
+	li a7, 11		#prints
+	ecall			#print statement
+	addi t0, t0, 4		#getting the next array value;  i++
+	addi t3,t3, 1		#
+	j L1			# jump back up to L1
+exit:
+	la a0, newL 		#loading new line and printing newline
+	li a7, 4		#printing
+	ecall 			#print statement
+	li a7, 10 		#exits when everything prints
+	ecall			#print statement
+		
+
+###################################################################################################################################
+#
+# quicksort - this has my quicksort funnction and the code for quicksort 
+#
+###################################################################################################################################
+quickSort:
+   #Save registers
+  	addi sp, sp, -8		#as usual, making space for saved registers
+ 	sw ra, 0(sp) 		#saving return address on the stack
+ 	sw a1, 4(sp) 		#saving a1 on the stack as well
+
+ 	addi a2, a1, -1		#this is the n-1 in qSort(x, 0, n-1)	right
+ 	li a1, 0		#set a1 = 0	left
+
+ 	jal ra, qSort 		#jump to qSort
+
+ 	lw ra, 0(sp)		#load ra
+   	lw a1, 4(sp)		#load a1 left
+   	addi sp, sp, 8 		#moving stack pointer to where it belongs
+
+   	jalr x0, 0(ra) 		#return to claler
+
+###################################################################################################################################
+#
+# qsort - this is qsort function and all the loops for it 
+#
+###################################################################################################################################
+qSort:
+   #Save registers
+	addi sp, sp, -4 	#saving registers
+	sw ra, 0(sp) 		#stroing return address
+
+	bge a1, a2, qSortDone	# a1 >= a2,  if left < right go to qDone
+
+	addi sp, sp, -12 	#saving registers
+	sw ra, 0(sp)		#storing return address
+	sw a1, 4(sp)		#storing a1		left
+	sw a2, 8(sp)		#storing a2		right
+
+	jal ra, partition 	#jump to partition
+
+	lw ra, 0(sp) 		#load return address
+	lw a1, 4(sp)		#load a1 	left
+	lw a2, 8(sp)		#load a2 	right
+
+	addi sp, sp, 12		# changng stack pointer
+	addi sp, sp, -16	#making space to save registers
+
+	sw ra, 0(sp)		# store ra
+	sw a1, 4(sp)		#store a1	left
+	sw a2, 8(sp)		#store a2	right
+	sw a3, 12(sp)		#store a3	middle/pivot
+	mv a2, a3		#set a2 = a3, so right = middle, which is our qsort(x, left, middle)
+
+	jal ra, qSort		#jump to qsort and run
+
+	lw ra, 0(sp)		#load return address
+	lw a1, 4(sp)		#load a1	left
+	lw a2, 8(sp)		#load a2`	right
+	lw a3, 12(sp)		#load a3 	middle
+
+	addi sp, sp, 16		#move stack pointer
+	addi sp, sp, -16	#make space for registers
+	sw ra, 0(sp)		#store return address
+	sw a1, 4(sp)		#store a1	left
+	sw a2, 8(sp)		#store a2	right
+	sw a3, 12(sp)		#store a3	middle
+	mv a1, a3		#set a3 = a1. so middle = left
+	addi a1, a1, 1		#midle +1, for qsort(x, middle+1, right)
+
+	jal ra, qSort 		#jump to qsort
+
+	lw ra, 0(sp)		#load return address
+	lw a1, 4(sp)		#load a1 	left
+	lw a2, 8(sp)		#load a2 	right
+	lw a3, 12(sp)		#load a3	middle
+
+	addi sp, sp, 16 	#moving stack pointer
+	
+	qSortDone:		#once we get through our qSort we move onto/ call partition
+	lw ra, 0(sp)		#load return address
+	addi sp, sp, 4		#move stack pointer
+	jalr x0, 0(ra)		#jump and link return
+
+###################################################################################################################################
+#
+# partition - this includes my partition function and all the code for it
+#
+###################################################################################################################################
+partition:
+	mv t0, a1		#move a1 into a temp register
+	slli t0, t0, 2		# t4 = a1 * 2
+	add t0, a0, t0		# t4 = &Y1[left]		//from textbook 2.4
+	lw s0, 0(t0)		# pivot = x[left]		just did x instead of Y1 since x is called as Y1
+#initialize l and r
+	addi s1, a1, -1		#l = left-1
+	addi s2, a2, 1		#r = right+1
+#First do while loop			
+Lr:				#Start of our first do while loop
+	addi s2, s2, -1 	## r = r-1
+	mv t1, s2		#
+	slli t1, t1, 2		#shift left 2 so t1 = i * 4 , this has x[r]
+	add t1, a0, t1		#t1= x[r]
+	mv t2, t1		#t2 = x[r] , this moves x[r] into t2
+	lw s4, 0(t1)		#load s4 as t1 which has our x[r] value
+	bge s0, s4, Ll		# pivot < x[r], go to next do while loop, Ll
+	j Lr			#else go back to start of this do while loop until true
+#Second do while loop
+Ll:				#start of our second do while loop
+	addi s1, s1, 1 		# l = l + 1
+	mv t3, s1		#
+	slli t3, t3, 2		#shift left 2 so t3 = i * 4 , this has x[l]
+	add t3, a0, t3		#t3 = x[l]
+	mv t2, t3        	# move the value(s) in t3 = x[l] into t2
+	lw s5, 0(t3)		#load content of t3 into s5
+	bge s5, s0, partitionSwap#  x[l] < pivot, so we can go to partition swap now
+	j Ll			#else go back to the start of this so while loop
+
+partitionSwap:			#swapping the values of x[l] and x[r]
+	bge s1, s2, partitionEnd# if(l > r) end the loop otherwise do the code below
+	mv s8, s5		#storing x[l] into the java varaible temp
+	sw s4, 0(t2) 		#store the contents of s4 into t2
+	sw s8, 0(t1)		#store the contents of s8 into t1
+	lw s5, 0(t2)		#load the contents of t2 (s4) into s5
+	lw s4, 0(t1)		#load the content sof t1 (s5) into s4
+#works with temporary registers t1 and t2
+
+partitionEnd:
+	addi a3, s2, 0		#pivot = r + 0		return our r valuex
+	jalr x0, 0(ra)		#jump and link return
